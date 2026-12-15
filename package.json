@@ -1,0 +1,21 @@
+{
+  "name": "ams-copilot-dlp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Microsoft Copilot DLP investigation: Gateway Forward probe and JSON enforcement POC, plus a lab WebSocket DLP proxy",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "deploy:enforce": "wrangler deploy --config wrangler.enforce.jsonc",
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:proxy": "python3 -m unittest discover ws-proxy",
+    "test:all": "npm run typecheck && npm test && npm run test:proxy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.0.0",
+    "@cloudflare/zt-types": "^2026.10.1",
+    "typescript": "^5.7.0",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "AMS Copilot DLP",
+  "version": "1.0.0",
+  "description": "Checks Microsoft 365 Copilot prompts against AMS data loss prevention policy before they are sent.",
+  "minimum_chrome_version": "111",
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "storage": { "managed_schema": "managed_schema.json" },
+  "permissions": ["storage"],
+  "host_permissions": [],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.cloud.microsoft/*",
+        "https://*.office.com/*",
+        "https://*.microsoft365.com/*",
+        "https://*.sharepoint.com/*",
+        "https://teams.microsoft.com/*"
+      ],
+      "js": ["src/core.js", "src/hook.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": [
+        "https://*.cloud.microsoft/*",
+        "https://*.office.com/*",
+        "https://*.microsoft365.com/*",
+        "https://*.sharepoint.com/*",
+        "https://teams.microsoft.com/*"
+      ],
+      "js": ["src/core.js", "src/bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ]
+}

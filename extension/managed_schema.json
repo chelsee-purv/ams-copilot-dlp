@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "checkEndpoint": {
+      "title": "DLP check endpoint",
+      "description": "HTTPS URL of the decision Worker, for example https://copilot-dlp.example.com/v1/check. Must match the origin the extension was built for.",
+      "type": "string"
+    },
+    "failMode": {
+      "title": "Fail mode",
+      "description": "closed (default): block prompts when the check can't complete. open: allow them.",
+      "type": "string",
+      "enum": ["closed", "open"]
+    },
+    "timeoutMs": {
+      "title": "Check timeout (ms)",
+      "description": "500 to 10000. Default 4000.",
+      "type": "integer"
+    },
+    "blockMessage": {
+      "title": "Message when sensitive data is found",
+      "type": "string"
+    },
+    "unverifiedMessage": {
+      "title": "Message when the check can't complete",
+      "type": "string"
+    }
+  }
+}

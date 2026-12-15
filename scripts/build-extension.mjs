@@ -5,6 +5,9 @@
  *   node scripts/build-extension.mjs --endpoint https://copilot-dlp.example.com/v1/check [--version 1.0.1]
  *
  * Output: dist/extension/ (load unpacked or pack as CRX) and dist/ams-copilot-dlp-extension-<version>.zip
+ *
+ * Test builds only: --extra-hub <host> also treats https://<host>/m365Copilot/Chathub/ as a Copilot hub
+ * (for the e2e harness). Never ship a build made with this flag.
  */
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -13,7 +16,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { endpoint: { type: "string" }, version: { type: "string" } } });
+const { values } = parseArgs({
+  options: { endpoint: { type: "string" }, version: { type: "string" }, "extra-hub": { type: "string" } },
+});
+const extraHub = values["extra-hub"];
+if (extraHub !== undefined && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(extraHub)) {
+  console.error("--extra-hub must be a bare hostname, for example copilot-harness.example.com");
+  process.exit(1);
+}
 
 let endpoint;
 try {
@@ -40,6 +50,16 @@ const manifestPath = join(out, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 manifest.host_permissions = [`${endpoint.origin}/*`];
 if (values.version) manifest.version = values.version;
+if (extraHub) {
+  const host = extraHub.toLowerCase();
+  manifest.name += " (TEST BUILD)";
+  for (const script of manifest.content_scripts) script.matches.push(`https://${host}/*`);
+  const corePath = join(out, "src", "core.js");
+  const core = readFileSync(corePath, "utf8");
+  const patched = core.replace("const HUBS = [", `const HUBS = [\n    [${JSON.stringify(host)}, "/m365copilot/chathub"],`);
+  if (patched === core) throw new Error("Could not find HUBS in core.js");
+  writeFileSync(corePath, patched);
+}
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 
 writeFileSync(
@@ -50,3 +70,4 @@ writeFileSync(
 const zip = join(root, "dist", `ams-copilot-dlp-extension-${manifest.version}.zip`);
 execFileSync("zip", ["-qr", zip, "."], { cwd: out });
 console.log(`Built ${out}\nPackaged ${zip}\nEndpoint ${endpoint.href}  Version ${manifest.version}`);
+if (extraHub) console.log(`TEST BUILD: extra hub ${extraHub}. Do not distribute.`);

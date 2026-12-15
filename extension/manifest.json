@@ -31,7 +31,7 @@
         "https://*.sharepoint.com/*",
         "https://teams.microsoft.com/*"
       ],
-      "js": ["src/core.js", "src/bridge.js"],
+      "js": ["src/bridge.js"],
       "run_at": "document_start",
       "all_frames": true,
       "match_origin_as_fallback": true

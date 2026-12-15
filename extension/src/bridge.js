@@ -1,8 +1,20 @@
-/* Isolated-world bridge: relays page check requests to the service worker and shows block notices. */
+/* Isolated-world bridge: relays page check requests to the service worker and shows block notices.
+ * Self-contained on purpose: the browser injects a given file once per frame, so core.js (already in
+ * the MAIN world) can't also be loaded here. Keep these values identical to core.js (unit-tested). */
 (function () {
   "use strict";
-  const core = globalThis.AmsCopilotDlp;
-  if (!core) return;
+  const core = {
+    EVENTS: {
+      CHECK: "ams-copilot-dlp:check",
+      VERDICT: "ams-copilot-dlp:verdict",
+      BLOCKED: "ams-copilot-dlp:blocked",
+    },
+    MESSAGES: {
+      blocked: "Your message wasn't sent because it contains sensitive data. Remove it and try again.",
+      unverified: "Your message wasn't sent because it couldn't be checked for sensitive data. Try again, or contact the IT service desk.",
+    },
+  };
+  globalThis.__amsCopilotDlpBridge = core;
 
   function respond(verdict) {
     document.dispatchEvent(new CustomEvent(core.EVENTS.VERDICT, { detail: JSON.stringify(verdict) }));

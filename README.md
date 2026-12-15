@@ -35,12 +35,14 @@ The design fails closed, uses the same DLP engine and logs as the rest of AMS's 
 | `docs/DEPLOYMENT.md` | Worker, Gateway policies, decryption, packaging, Intune, pilot validation, rollout and rollback |
 | `docs/OPERATIONS.md` | Logs, alerts, troubleshooting, compatibility monitoring, releases, configuration |
 | `docs/PROTOCOL.md` | Copilot Chat transport details and how to re-capture them |
+| `docs/TESTING.md` | Unit tests, end-to-end test with the harness, latest results |
+| `e2e/` | Copilot stand-in harness Worker, Gateway test-policy script, browser test driver |
 
 ## Quick start
 
 ```bash
 npm ci
-npm run check                                   # typecheck + 18 tests
+npm run check                                   # typecheck + 19 tests
 npx wrangler deploy                             # after setting the hostname in wrangler.jsonc
 npm run build:extension -- --endpoint https://copilot-dlp.ams.example/v1/check
 ```

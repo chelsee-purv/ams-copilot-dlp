@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "ams-copilot-dlp-harness",
+  "main": "index.js",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Replace with a hostname on your test zone.
+  "routes": [{ "pattern": "copilot-harness.example.com", "custom_domain": true }]
+}

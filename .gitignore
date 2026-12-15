@@ -5,3 +5,4 @@ dist/
 *.har
 *.pem
 *.crx
+*.local.jsonc

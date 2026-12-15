@@ -153,6 +153,20 @@ test("hook: uninspectable frame is dropped and the socket closed", async () => {
   assert.equal(ws.closed.code, 3000);
 });
 
+test("manifest: each content-script file is injected once, and the bridge matches core's constants", () => {
+  const manifest = JSON.parse(readFileSync("extension/manifest.json", "utf8"));
+  const files = manifest.content_scripts.flatMap((s) => s.js);
+  assert.equal(new Set(files).size, files.length, "browsers inject a file only once per frame, so no file may appear in two entries");
+
+  const { context } = page(ssnPolicy);
+  const bridgeContext = vm.createContext({ document: new EventTarget(), chrome: {}, JSON, CustomEvent });
+  bridgeContext.globalThis = bridgeContext;
+  vm.runInContext(readFileSync("extension/src/bridge.js", "utf8"), bridgeContext);
+  const bridge = bridgeContext.__amsCopilotDlpBridge;
+  assert.deepEqual({ ...bridge.EVENTS }, { ...context.AmsCopilotDlp.EVENTS });
+  assert.deepEqual({ ...bridge.MESSAGES }, { ...context.AmsCopilotDlp.MESSAGES });
+});
+
 // verdict.js: the call through Gateway to the decision Worker.
 const cfg = resolveConfig({ checkEndpoint: "https://copilot-dlp.example.com/v1/check" });
 const reply = (status, headers = {}, type = "basic") => async () => ({ status, type, headers: new Headers(headers) });

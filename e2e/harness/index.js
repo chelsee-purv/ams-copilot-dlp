@@ -33,6 +33,11 @@ function connect() {
       const m = JSON.parse(rec);
       if (!m.type) { status("connected · " + new URL(ws.url).search.replace("access_token=harness", "access_token=…")); continue; }
       if (m.type === 1 && m.target === "update") { const b = pending.get(m.arguments[0].invocationId); if (b) b.textContent = m.arguments[0].text; }
+      // A failed turn, as the Copilot service reports it: StreamItem with an error result.
+      if (m.type === 2 && m.item && m.item.result && m.item.result.value !== "Success") {
+        const b = pending.get(m.invocationId); pending.delete(m.invocationId);
+        if (b) b.remove(); log("err", "Copilot error: " + (m.item.result.message || m.item.result.value));
+      }
       if (m.type === 3) {
         const b = pending.get(m.invocationId); pending.delete(m.invocationId);
         if (m.error) { if (b) b.remove(); log("err", "Copilot error: " + m.error); }

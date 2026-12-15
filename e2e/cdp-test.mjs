@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Drive the harness page in a real browser (with the test-build extension loaded) over the
- * Chrome DevTools Protocol and report what reached the "Microsoft" side.
+ * Drive the harness page in a real browser over the Chrome DevTools Protocol and report what
+ * reached the "Microsoft" side. Two modes:
+ *   extension (default): the test-build extension is loaded in the browser.
+ *   proxy: no extension; the browser reaches the harness through the Option 2 DLP proxy (PAC).
  *
- *   node e2e/cdp-test.mjs [--cdp http://127.0.0.1:9222] [--shots <dir>]
+ *   node e2e/cdp-test.mjs [--cdp http://127.0.0.1:9222] [--mode extension|proxy] [--shots <dir>]
  *
  * The browser must be started with --remote-debugging-port and have the harness page open.
  */
@@ -11,7 +13,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-const { values } = parseArgs({ options: { cdp: { type: "string", default: "http://127.0.0.1:9222" }, shots: { type: "string" } } });
+const { values } = parseArgs({ options: { cdp: { type: "string", default: "http://127.0.0.1:9222" }, shots: { type: "string" }, mode: { type: "string", default: "extension" } } });
+const proxyMode = values.mode === "proxy";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const targets = await (await fetch(`${values.cdp}/json/list`)).json();
@@ -62,6 +65,8 @@ await cdp.ready;
 const evaluate = async (expression) => (await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.result.value;
 
 await cdp.send("Page.enable");
+// Background tabs get their timers throttled (up to once a minute), which makes runs flaky.
+await cdp.send("Page.bringToFront");
 await cdp.send("Page.reload", { ignoreCache: true });
 await sleep(4000);
 
@@ -75,7 +80,11 @@ async function shot(name) {
 
 const status = await evaluate("document.getElementById('status').textContent");
 console.log(`Connection: ${status}`);
-const results = [{ test: "Hub connection carries amsdlp=1 and is allowed", pass: /connected/.test(status) && /amsdlp=1/.test(status), detail: status }];
+// In proxy mode the marker is added upstream by the proxy, so the page never sees it; a connection
+// at all proves it, because Gateway's protected-client policy refuses the harness hub without it.
+const results = [proxyMode
+  ? { test: "Hub connection allowed by Gateway (marker added by proxy)", pass: /connected/.test(status) && !/amsdlp=1/.test(status), detail: status }
+  : { test: "Hub connection carries amsdlp=1 and is allowed", pass: /connected/.test(status) && /amsdlp=1/.test(status), detail: status }];
 
 const cases = [
   { name: "clean", text: "What is the capital of France?", expectBlocked: false },

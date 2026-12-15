@@ -4,7 +4,8 @@
   if (root.AmsCopilotDlp) return;
 
   const RS = "\x1e";
-  // Copilot chat hubs (docs/PROTOCOL.md). Lowercase host and path prefix.
+  // Copilot chat hubs (docs/PROTOCOL.md), used by both Microsoft 365 Copilot and consumer
+  // Copilot (copilot.com, personal accounts). Lowercase host and path prefix.
   const HUBS = [
     ["substrate.office.com", "/m365copilot/chathub"],
     ["substrate.office.com", "/m365copilot/streamhub"],
@@ -14,7 +15,7 @@
   const MARKER_VALUE = "1";
   // Client-to-server invocations that never carry user content.
   const TELEMETRY_TARGETS = new Set(["metrics"]);
-  const SIGNALR = { INVOCATION: 1, STREAM_INVOCATION: 4, COMPLETION: 3 };
+  const SIGNALR = { INVOCATION: 1, STREAM_ITEM: 2, COMPLETION: 3, STREAM_INVOCATION: 4 };
   const MESSAGES = {
     blocked: "Your message wasn't sent because it contains sensitive data. Remove it and try again.",
     unverified: "Your message wasn't sent because it couldn't be checked for sensitive data. Try again, or contact the IT service desk.",
@@ -86,10 +87,17 @@
     return needsCheck ? { kind: "check", text: strings.join("\n"), invocationIds } : { kind: "pass" };
   }
 
-  /** SignalR Completion-with-error records that end only the blocked invocations. */
+  /**
+   * End only the blocked invocations, the way the Copilot service ends a failed turn: a StreamItem
+   * whose result is an error, then a plain Completion. The Copilot web client renders result.message
+   * inline with "Try again" and the conversation stays usable. (A bare Completion with an `error`
+   * is ignored by the client and leaves the turn spinning.)
+   */
   function completion(invocationIds, message) {
     return invocationIds
-      .map((id) => JSON.stringify({ type: SIGNALR.COMPLETION, invocationId: id, error: message }) + RS)
+      .map((id) =>
+        JSON.stringify({ type: SIGNALR.STREAM_ITEM, invocationId: id, item: { result: { value: "InvalidRequest", message } } }) + RS +
+        JSON.stringify({ type: SIGNALR.COMPLETION, invocationId: id }) + RS)
       .join("");
   }
 

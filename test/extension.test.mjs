@@ -63,6 +63,10 @@ test("core: classifies captured frame types", () => {
   assert.equal(result.kind, "check");
   assert.deepEqual([...result.invocationIds], ["7"]);
   assert.match(result.text, /hello 078-05-1120/);
+  // Consumer Copilot (copilot.com) sends the prompt as an Invocation with target "send".
+  const consumer = core.analyze(JSON.stringify({ type: 1, target: "send", arguments: [{ message: { text: "card 4111 1111 1111 1111" } }] }) + RS);
+  assert.equal(consumer.kind, "check");
+  assert.match(consumer.text, /4111/);
   assert.equal(core.analyze("{bad" + RS).kind, "uninspectable");
   assert.equal(core.analyze(new Uint8Array([1])).kind, "uninspectable");
 });
@@ -121,8 +125,9 @@ test("hook: sensitive prompt is withheld, only its invocation fails, and the con
   assert.equal(ws.sent.length, 0, "prompt never reached the network");
   assert.equal(ws.closed, null, "connection stays open");
   assert.equal(received.length, 1);
-  const completion = JSON.parse(received[0].slice(0, -1));
-  assert.deepEqual({ ...completion }, { type: 3, invocationId: "3", error: "blocked msg" });
+  const [item, completion] = received[0].split(RS).filter(Boolean).map((r) => JSON.parse(r));
+  assert.deepEqual(JSON.parse(JSON.stringify(item)), { type: 2, invocationId: "3", item: { result: { value: "InvalidRequest", message: "blocked msg" } } });
+  assert.deepEqual({ ...completion }, { type: 3, invocationId: "3" });
   assert.equal(p.blocks[0].reason, "sensitive-data");
 
   ws.send(chat("What is the capital of Spain?", "4"));

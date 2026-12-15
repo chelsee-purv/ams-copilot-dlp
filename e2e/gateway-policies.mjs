@@ -3,7 +3,7 @@
  * Create, inspect or remove the Gateway HTTP policies for an end-to-end test against the harness.
  * Policies are scoped to the harness and check hostnames only and are named "[e2e] Copilot DLP: …".
  *
- *   CLOUDFLARE_API_TOKEN=… node e2e/gateway-policies.mjs up|status|down \
+ *   CLOUDFLARE_API_TOKEN=… node e2e/gateway-policies.mjs up|status|down|allow-signin \
  *     --account <id> --check-host copilot-dlp.example.com --harness-host copilot-harness.example.com
  *
  * Token permission: Zero Trust Edit (and DLP read, included in Zero Trust Read/Edit).
@@ -19,7 +19,7 @@ const token = process.env.CLOUDFLARE_API_TOKEN;
 const { account } = values;
 const checkHost = values["check-host"];
 const harnessHost = values["harness-host"];
-if (!["up", "status", "down"].includes(command) || !token || !account || !checkHost || !harnessHost) {
+if (!["up", "status", "down", "allow-signin"].includes(command) || !token || !account || !checkHost || !harnessHost) {
   console.error("Usage: CLOUDFLARE_API_TOKEN=… node e2e/gateway-policies.mjs up|status|down --account <id> --check-host <host> --harness-host <host>");
   process.exit(1);
 }
@@ -89,6 +89,38 @@ async function up() {
   console.log(`DLP profiles: ${profiles.map((p) => p.name).join(", ")}`);
 }
 
+// Some test accounts run a default-deny network policy. This allows only TLS to Microsoft
+// sign-in and Copilot domains, placed just ahead of the first network Block policy.
+const SIGNIN_DOMAINS = [
+  "live.com", "live.net", "microsoft.com", "microsoftonline.com", "msidentity.com", "msauth.net", "msftauth.net",
+  "msauthimages.net", "msftauthimages.net", "office.com", "office.net", "cloud.microsoft", "copilot.com", "bing.com",
+  "sfx.ms", "microsoftonline-p.com",
+];
+
+async function allowSignin() {
+  const all = await api("/gateway/rules");
+  if (all.some((r) => r.name === `${PREFIX} allow Microsoft sign-in`)) return console.log("Sign-in allow already exists.");
+  const blocks = all.filter((r) => r.enabled && r.filters?.includes("l4") && r.action === "block");
+  const firstBlock = Math.min(...blocks.map((r) => r.precedence), 50000);
+  const used = new Set(all.map((r) => r.precedence));
+  let precedence = firstBlock - 1;
+  while (used.has(precedence) && precedence > 0) precedence--;
+  const domains = SIGNIN_DOMAINS.map((d) => JSON.stringify(d)).join(" ");
+  const created = await api("/gateway/rules", {
+    method: "POST",
+    body: JSON.stringify({
+      name: `${PREFIX} allow Microsoft sign-in`,
+      description: "Created by ams-copilot-dlp e2e/gateway-policies.mjs",
+      enabled: true,
+      action: "allow",
+      filters: ["l4"],
+      precedence,
+      traffic: `any(net.sni.domains[*] in {${domains}})`,
+    }),
+  });
+  console.log(`created  ${created.name}  (precedence ${created.precedence}, ahead of network block at ${firstBlock})`);
+}
+
 async function status() {
   const rules = await ours();
   if (!rules.length) return console.log("No e2e policies.");
@@ -104,4 +136,4 @@ async function down() {
   }
 }
 
-await { up, status, down }[command]();
+await { up, status, down, "allow-signin": allowSignin }[command]();

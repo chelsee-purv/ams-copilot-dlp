@@ -6,3 +6,4 @@ dist/
 *.pem
 *.crx
 *.local.jsonc
+__pycache__/

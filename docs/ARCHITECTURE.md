@@ -14,6 +14,8 @@ Stop sensitive data typed into Microsoft 365 Copilot Chat **before it leaves the
 | 4 | **Protected-client enforcement policy** | Cloudflare Gateway | Blocks any Copilot chat connection without `amsdlp=1`: desktop apps, unmanaged browsers, InPrivate, or a disabled extension. |
 | 5 | **Cloudflare One Client** | Every device (already deployed) | Routes traffic through Gateway with TLS decryption and identity. |
 
+**Option 2** replaces component 1 with a local DLP proxy (open-source mitmproxy plus the AMS addon) that does the same checks at the network layer, which also covers desktop apps. Components 2–5 are unchanged. See [OPTION-2-PROXY.md](OPTION-2-PROXY.md).
+
 ## Prompt flow
 
 ```mermaid
@@ -41,7 +43,7 @@ sequenceDiagram
     else DLP match
         G-->>X: Block (403 / block page)
         X-->>P: block: sensitive-data
-        P->>P: Frame discarded, SignalR Completion error to Copilot, banner shown
+        P->>P: Frame discarded, failed turn returned to Copilot (inline message + Try again), banner shown
     end
 ```
 
@@ -64,10 +66,11 @@ Handshake, ping and telemetry frames carry no user content and are sent without 
 |---|---|
 | Copilot Chat in Edge/Chrome (`copilot.cloud.microsoft`, `m365.cloud.microsoft`) | **Inline DLP** |
 | Copilot in Teams web and Office web apps, if they use the same hub | **Inline DLP**. Content scripts run in all Microsoft 365 frames; confirm per surface during the pilot |
-| Copilot in Teams/Office **desktop** apps, InPrivate, other browsers, extension disabled | **Blocked** from connecting by the enforcement policy, if they use the same hub. Users use Copilot in Edge |
+| Copilot in Teams/Office **desktop** apps and the Microsoft 365 Copilot app | **Option 1:** blocked from connecting by the enforcement policy; users use Copilot in Edge. **Option 2:** inline DLP for apps that use the system proxy and certificate store ([confirm per app in the pilot](OPTION-2-PROXY.md#desktop-app-coverage)) |
+| InPrivate, other browsers, extension disabled or proxy stopped | **Blocked** from connecting by the enforcement policy (Option 2 also covers other browsers that use the system proxy) |
 | Files attached to a Copilot prompt | Uploaded over HTTP: add a Gateway DLP policy on the upload endpoint (pilot task, [DEPLOYMENT.md §7](DEPLOYMENT.md#7-attachments)) |
 | Files Copilot reads from OneDrive/SharePoint/Outlook | Cloud-side; [Cloudflare CASB for Microsoft 365 Copilot](https://developers.cloudflare.com/cloudflare-one/integrations/cloud-and-saas/microsoft-365/m365-copilot/) gives findings, and Gateway DLP on OneDrive/SharePoint uploads stops sensitive files at entry |
-| Consumer Copilot (`copilot.microsoft.com`) | Blocked by Gateway application policy (unsanctioned) |
+| Consumer Copilot (`copilot.com`, personal accounts) | **Inline DLP**. It uses the same hub and message format (tested end to end). Alternatively, block it as unsanctioned with a Gateway policy on `copilot.com` and `copilot.microsoft.com` |
 
 ## Security model
 

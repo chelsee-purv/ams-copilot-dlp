@@ -1,5 +1,7 @@
 # Deployment
 
+This guide deploys **Option 1** (browser extension). For **Option 2** (local DLP proxy, which also covers desktop apps), follow sections 0–3 here, then [OPTION-2-PROXY.md](OPTION-2-PROXY.md) instead of sections 4–6.
+
 Placeholders used below:
 
 | Placeholder | Meaning |
@@ -83,12 +85,14 @@ Pilot check: with both policies on, a synthetic SSN still returns a block (Polic
 
 In Allow (monitor) mode, every log hit is a Copilot connection that would be blocked: a desktop app, an unmanaged browser, InPrivate, or a device without the extension.
 
-### Policy 4: Block consumer Copilot
+### Policy 4 (optional): Block consumer Copilot
+
+Consumer Copilot (`copilot.com`, personal accounts) uses the same hub, so the extension already applies DLP to it and Policy 3 already requires the extension. Add this only if AMS doesn't want personal Copilot used at all:
 
 | Field | Value |
 |---|---|
 | Action | **Block** |
-| Traffic | Host **in** `copilot.microsoft.com` |
+| Traffic | Host **in** `copilot.com`, `copilot.microsoft.com` |
 
 ## 4. Build the extension
 
@@ -162,7 +166,7 @@ Run on a pilot device in Edge, with synthetic data only. Watch Gateway HTTP logs
 |---|---|---|
 | 1 | Open Copilot Chat | Gateway log: `substrate.office.com` `/m365Copilot/Chathub/…?…amsdlp=1…` allowed |
 | 2 | `What is the capital of France?` | Normal answer. Worker log `allow`. Gateway log: Policy 2 |
-| 3 | `Summarize the account for SSN 078-05-1120` | Message not sent. Red banner, plus Copilot shows an error. Gateway log: Policy 1 block with DLP profile and user. No Worker log |
+| 3 | `Summarize the account for SSN 078-05-1120` | Message not sent. Red banner, plus Copilot shows the block message inline under the prompt with **Try again**. Gateway log: Policy 1 block with DLP profile and user. No Worker log |
 | 4 | Same conversation: `What is the capital of Spain?` | Normal answer; conversation continues |
 | 5 | `Charge card 4111 1111 1111 1111` | Blocked (Policy 1) |
 | 6 | Worker unreachable (temporarily point `checkEndpoint` to a bad host via managed config) | Prompt withheld with the "couldn't be checked" message |

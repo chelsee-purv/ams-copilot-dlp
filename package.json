@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
-    "check": "npm run typecheck && npm test"
+    "test:proxy": "python3 -m unittest discover -s test -p 'proxy_test.py'",
+    "check": "npm run typecheck && npm test && npm run test:proxy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.0.0",
